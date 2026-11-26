@@ -609,7 +609,7 @@ function avatarSVG(comboKey) {
 
 function renderResult(s) {
   var scores = calcDims(s);
-  var g = getCombo(scores);
+  var g = getCombo(scores, calcMuscleScores(s));   // 帶 12 格進去＝平手時用小肌群再比（見 atpi-core 的 getCombo）
   var sk = g.sk, sk2 = g.sk2, wk = g.wk, combo = g.combo;
   var total = totalScore(s);
   var pot = calcPotential(scores);              // 變現潛力 0-1000，驅動稱號

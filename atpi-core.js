@@ -18,8 +18,10 @@ var DORD = ["A", "T", "P", "I"];
    僅供回溯，任何 UI 都不要顯示）｜tech＝正選技巧｜ask＝週測問法
    ⚠️ 格名已定案（2026-08-31 拍板「讓他XX」，備案「四字動作」退場）；改名字前先改字典 01 ATPI 條，這裡跟著改。
    ✅ 2026-09-01 comconverttest 起真的載入本檔（<script src="atpi-core.js">），
-      且已改成輸出 12 小肌群：每維 3 題＝3 個小肌群，題幹就是把本表 ask 欄改寫成情境選擇題，
-      選項＝EVAL_ANCHORS 的 1–5，所以測驗分無縫就是體格分基線（不用換算）。
+      且已改成輸出 12 小肌群：每維 3 題＝3 個小肌群，題幹就是把本表 ask 欄改寫成情境選擇題。
+      ⚠️ 2026-11-26 起該測驗的選項**不再是 EVAL_ANCHORS**——改成每格自己的「對方反應階梯」
+      （五檔各一個可指認的動作，取代共用頻率尺）。刻度還是 1–5，但語意不同，
+      舊註記「測驗分無縫就是體格分基線」作廢；拿測驗分當基線時要知道這條線斷過一次。
       該 repo 放的是同步副本（用它的 sync-atpi-core.sh 從本檔複製過去）——本檔仍是唯一真相。
    ═══════════════════════════════════════════════════════════ */
 var MUSCLES = {
@@ -109,19 +111,33 @@ function weakestMuscles(muscleScores, n) {
 
 /* ── 已解鎖影響力公式（字典 2026-09-03「公式重帶參數」・改這裡就全部生效）──
    scores＝四維「練到幾成」%（0–100，行為證據算出來的能力；D5A：成交不進 scores）。
-   已解鎖影響力 ＝ (成數A × 成數T × 成數P × 成數I)^0.6 × 1000。
-   γ=0.6 是體感軟旋鈕（只調體感、不改排名）；錨定：四塊全 5 成＝189、全 10 成＝1000。
-   舊參數 ^0.8 作廢（字典 §834）。1–5 量表先用 pctFromEval() 歸零換算再進來。
+   已解鎖影響力 ＝ (成數A × 成數T × 成數P × 成數I)^0.4 × 1000。
+   γ 是體感軟旋鈕（只調體感、不改排名）；錨定：四塊全 5 成＝435、全 10 成＝1000。
+   舊參數 ^0.8（字典 §834）、^0.6（2026-11-26 止）皆作廢。1–5 量表先走 pctFromEval()。
    ⚠️ 口徑（D4A）：對外別說「缺一即零」，要說「任一塊趨近零時嚴重折損」。
-   對外名稱一律「已解鎖影響力」；赤字語言禁令＝主敘述只講 unlocked、不拿 locked 當標籤。 */
+   對外名稱一律「已解鎖影響力」；赤字語言禁令＝主敘述只講 unlocked、不拿 locked 當標籤。
+
+   ⭐ 2026-11-26 γ 0.6→0.4，連同 pctFromEval 的軟地板一起改。依據＝145 筆真實測驗資料：
+      舊參數把 41% 的人壓到 200 以下、P5 只有 25 分，底部整團糊在一起（老師：「鑑別度很差」）。
+      新參數下 <200 只剩 7%、中間 90% 落在 185–806，刻度才真的被用到。
+      ⚠️ 關鍵發現：公式**不是鑑別度的旋鈕**。六個公式版本（含舊 ^0.8、改算術平均）
+      兩兩 Spearman ρ＝1.000——12 題其實在量同一個自我形象（同維題相關 0.42／跨維 0.43），
+      月暈效應下相乘與相加排出同樣的順序。所以這次改的只有體感，排名一個人都沒動。
+      真正的鑑別度靠題目層（反應階梯，見 comconverttest/index.html 的 QS）。
+      ⚠️ 權重別動：格點搜尋最佳 (A,T,P,I)=(0,1,3,1) 跟收入相關 +0.328、等權 +0.299，
+      只多 0.03 卻要把 A 歸零＝n=143 的過度配適，而且違反門檻級聯骨架。 */
 function calcPotential(scores) {
-  var unlocked = Math.round(Math.pow(scores.A/100 * scores.T/100 * scores.P/100 * scores.I/100, 0.6) * 1000);
+  var unlocked = Math.round(Math.pow(scores.A/100 * scores.T/100 * scores.P/100 * scores.I/100, 0.4) * 1000);
   return { unlocked: unlocked, locked: 1000 - unlocked };
 }
-/* 1–5 量表 → 成數%：先歸零（1 分＝完全沒做到＝0 成）再除以 4——字典人話三步的第①步。
-   quiz／週測的維度分換算一律走這裡；舊寫法 d/5*100 沒歸零、作廢。 */
+/* 1–5 量表 → 成數%：線性映到 15–100（軟地板 15）——字典人話三步的第①步。
+   quiz／週測的維度分換算一律走這裡；舊寫法 d/5*100 沒歸零、作廢。
+   ⭐ 2026-11-26 加軟地板：純歸零（1 分＝0 成）會讓任一維 1 分的人整個相乘歸零、
+      四維再怎麼練都還是 0，進度條死掉——而健身房是回訪型產品，命脈是那條看著會漲的線。
+      15 不是美化分數：1 分＝「幾乎不會」，不是「這個人完全沒有這塊肌肉」。
+      也接住赤字語言禁令——低分要能翻成上升空間，不是一個 0。 */
 function pctFromEval(v) {
-  return Math.max(0, Math.round((v - 1) / 4 * 100));
+  return Math.max(0, Math.round(15 + 85 * (v - 1) / 4));
 }
 
 /* ── 單一強項 → 變現路徑敘述 ──
@@ -187,10 +203,48 @@ var WEAK_DESC = {
   I: "推進肌肉是臨門一腳——前面都做對了，他也心動了，但最後還是「我再想想」。\n\n你需要的是在對的時機，給他一個現在就動的理由，而不是等他自己決定。"
 };
 
-/* ── 依分數找出強項組合 × 甜蜜路徑（各專案共用同一套判斷邏輯，不用各自重算）── */
-function getCombo(scores) {
-  var sorted = DORD.slice().sort(function(a, b) { return scores[b] - scores[a]; });
-  var sk = sorted[0], sk2 = sorted[1], wk = sorted[3];
+/* ── 四維排名（弱 → 強）：平手不准靠陣列順序決定 ──
+   🔴 2026-11-26 修。舊版 `DORD.slice().sort(function(a,b){return scores[b]-scores[a];})` 取
+   `sorted[3]` 當最弱維，穩定排序讓平手一律掉到 DORD 的最後一名＝I。拉 145 筆真實引流測驗重算，
+   **66% 的人被判成「推進肌肉最弱」**（結果頁的症狀句、CTA、進館第一份課表全掛在 wk 上，
+   等於三分之二的人看到同一份判讀）。根因是顆粒：每維 3 題 × 5 階取平均，維度分只有 13 種可能值，
+   40% 的人最弱維本來就平手、47% 的人前二名組合受平手影響。
+
+   新規則＝三層全序，弱的排前面：
+     ① 維度分低的較弱
+     ② 平手時比該維 3 小肌群的分數向量（由低到高逐格比，最低那塊更低的較弱）——
+        用的是已經存在的 1–5 原始分，比維度平均細一階
+     ③ 還是平手才落到門檻級聯順序（A 點火 → T → P → I：較前面那關算較弱，
+        因為前面那關沒起來，後面幾塊都輪不到上場）
+   同一批資料重算後最弱維散成 推進 37%／吸引 29%／專業 20%／信任 14%。
+
+   ⚠️ sk（最強）與 wk（最弱）取自同一個全序的兩端，所以永遠不會互相矛盾。
+   ⚠️ muscleScores 可不給（showcase 的 demo 資料只有四維分），那時規則退化成 ①③。 */
+function subScoresAsc(dim, muscleScores) {
+  return musclesOfDim(dim)
+    .map(function(mk) { return muscleScores[mk]; })
+    .filter(function(v) { return typeof v === "number" && !isNaN(v); })
+    .sort(function(x, y) { return x - y; });
+}
+function rankDimsWeakFirst(scores, muscleScores) {
+  return DORD.slice().sort(function(a, b) {
+    if (scores[a] !== scores[b]) return scores[a] - scores[b];
+    if (muscleScores) {
+      var sa = subScoresAsc(a, muscleScores), sb = subScoresAsc(b, muscleScores);
+      for (var i = 0; i < Math.min(sa.length, sb.length); i++) {
+        if (sa[i] !== sb[i]) return sa[i] - sb[i];
+      }
+    }
+    return DORD.indexOf(a) - DORD.indexOf(b);
+  });
+}
+
+/* ── 依分數找出強項組合 × 甜蜜路徑（各專案共用同一套判斷邏輯，不用各自重算）──
+   sorted 的方向不變（強 → 弱），呼叫端照舊。 */
+function getCombo(scores, muscleScores) {
+  var weakFirst = rankDimsWeakFirst(scores, muscleScores);
+  var sorted = weakFirst.slice().reverse();
+  var sk = sorted[0], sk2 = sorted[1], wk = weakFirst[0];
   var comboKey = [sk, sk2].sort().join("");
   var combo = COMBO_PATH[comboKey] || COMBO_PATH[Object.keys(COMBO_PATH)[0]];
   return { sorted: sorted, sk: sk, sk2: sk2, wk: wk, comboKey: comboKey, combo: combo };
